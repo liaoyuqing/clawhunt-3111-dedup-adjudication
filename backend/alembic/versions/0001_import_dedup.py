@@ -88,6 +88,7 @@ def upgrade() -> None:
         sa.Column("field_choices", JSONBType(), nullable=True),
         sa.Column("decided_by", sa.String(length=64), nullable=False, server_default="system"),
         sa.Column("decided_at", sa.DateTime(), nullable=False),
+        sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1")),
         sa.ForeignKeyConstraint(["batch_id"], ["import_batch.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["group_id"], ["import_dedup_group.id"], ondelete="CASCADE"),
         sa.UniqueConstraint("batch_id", "group_id", name="uq_decision_batch_group"),

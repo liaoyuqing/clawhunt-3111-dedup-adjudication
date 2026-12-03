@@ -126,6 +126,8 @@ class ImportDedupDecision(BusinessMixin, Base):
     field_choices: Mapped[dict | None] = mapped_column(JSONBType, nullable=True, default=None)
     decided_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
     decided_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    # Optimistic lock: bumped on every successful write, checked from expected_version.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
     __table_args__ = (
         UniqueConstraint("batch_id", "group_id", name="uq_decision_batch_group"),

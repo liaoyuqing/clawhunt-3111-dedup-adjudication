@@ -12,7 +12,12 @@ interface DedupPageProps {
   /** Persist a decision; returns a promise so the page can surface errors. */
   onDecide?: (
     groupId: string,
-    payload: { decision: DedupDecision; master_ref?: string | null; field_choices?: Record<string, string> },
+    payload: {
+      decision: DedupDecision;
+      master_ref?: string | null;
+      field_choices?: Record<string, string>;
+      expected_version?: number;
+    },
   ) => Promise<void>;
 }
 
@@ -43,15 +48,17 @@ export function DedupPage({ data, initialGroupId, onDecide }: DedupPageProps): R
     if (!activeGroup || !onDecide) return;
     setBusy(true);
     try {
+      const expected_version = activeGroup.version ?? 0;
       if (decision === "merge") {
         const master = masterRef ?? activeGroup.members[0]?.row_id ?? null;
         await onDecide(activeGroup.group_id, {
           decision,
           master_ref: master,
           field_choices: fieldChoices,
+          expected_version,
         });
       } else {
-        await onDecide(activeGroup.group_id, { decision });
+        await onDecide(activeGroup.group_id, { decision, expected_version });
       }
       MessagePlugin.success("裁决已保存，将在下次预演生效");
     } catch (err) {

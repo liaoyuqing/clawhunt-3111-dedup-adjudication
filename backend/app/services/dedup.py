@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -84,6 +85,7 @@ def build_group_view(db: Session, group: models.ImportDedupGroup) -> dict:
         "group_reason": group.group_reason,
         "decided": decision is not None,
         "decision": decision.decision if decision else None,
+        "version": (decision.version or 0) if decision else 0,
         "master_ref": decision.master_ref if decision else None,
         "field_choices": (decision.field_choices or {}) if decision else {},
         "field_names": field_names,
@@ -138,6 +140,18 @@ def _validate_decision(db: Session, group: models.ImportDedupGroup, payload: Dec
             raise DedupError(422, "UNEXPECTED_FIELDS", "仅 merge 裁决可携带 master_ref / field_choices")
 
 
+def _decision_result(decision: models.ImportDedupDecision) -> dict:
+    return {
+        "group_id": decision.group_id,
+        "decision": decision.decision,
+        "master_ref": decision.master_ref,
+        "field_choices": decision.field_choices or {},
+        "decided_by": decision.decided_by,
+        "decided_at": decision.decided_at,
+        "version": decision.version,
+    }
+
+
 def upsert_decision(db: Session, batch_id: str, group_id: str, payload: DecisionRequest, actor: str) -> dict:
     batch = _get_batch(db, batch_id)
     group = db.get(models.ImportDedupGroup, group_id)
@@ -152,7 +166,10 @@ def upsert_decision(db: Session, batch_id: str, group_id: str, payload: Decision
     _validate_decision(db, group, payload)
 
     decision = _decision_for(db, group)
+    now = datetime.utcnow()
     if decision is None:
+        if payload.expected_version not in (None, 0):
+            raise DedupError(409, "VERSION_CONFLICT", "该组尚无裁决，expected_version 只能为 0")
         decision = models.ImportDedupDecision(
             org_id=batch.org_id,
             site_id=batch.site_id,
@@ -162,25 +179,49 @@ def upsert_decision(db: Session, batch_id: str, group_id: str, payload: Decision
             master_ref=payload.master_ref,
             field_choices=payload.field_choices or None,
             decided_by=actor,
-            decided_at=datetime.utcnow(),
+            decided_at=now,
+            version=1,
         )
         db.add(decision)
-    else:
-        decision.decision = payload.decision
-        decision.master_ref = payload.master_ref
-        decision.field_choices = payload.field_choices or None
-        decision.decided_by = actor
-        decision.decided_at = datetime.utcnow()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Another session created the decision between our read and write.
+            db.rollback()
+            raise DedupError(409, "VERSION_CONFLICT", "该组裁决已被其他会话写入，请刷新后重试") from None
+        db.refresh(decision)
+        return _decision_result(decision)
+
+    current = decision.version or 1
+    if payload.expected_version is not None and payload.expected_version != current:
+        raise DedupError(
+            409,
+            "VERSION_CONFLICT",
+            f"裁决已被其他会话修改（当前版本 {current}），请刷新后重试",
+        )
+    # Conditional update: the version predicate makes the write fail instead of
+    # silently overwriting when a concurrent session won the race.
+    result = db.execute(
+        update(models.ImportDedupDecision)
+        .where(
+            models.ImportDedupDecision.id == decision.id,
+            models.ImportDedupDecision.version == current,
+        )
+        .values(
+            decision=payload.decision,
+            master_ref=payload.master_ref,
+            field_choices=payload.field_choices or None,
+            decided_by=actor,
+            decided_at=now,
+            version=current + 1,
+        )
+    )
+    if result.rowcount == 0:
+        db.rollback()
+        raise DedupError(409, "VERSION_CONFLICT", "并发修改冲突，请刷新后重试")
     db.commit()
-    db.refresh(decision)
-    return {
-        "group_id": group_id,
-        "decision": decision.decision,
-        "master_ref": decision.master_ref,
-        "field_choices": decision.field_choices or {},
-        "decided_by": decision.decided_by,
-        "decided_at": decision.decided_at,
-    }
+    db.expire_all()
+    return _decision_result(db.get(models.ImportDedupDecision, decision.id))
 
 
 def _remember_distinct(db: Session, batch: models.ImportBatch, group: models.ImportDedupGroup, members: list) -> None:

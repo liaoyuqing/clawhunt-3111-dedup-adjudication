@@ -1,0 +1,23 @@
+﻿# command: python scripts/selfcheck_dedup.py (offline, throwaway SQLite file)
+python : INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+At line:5 char:8
++ $out = python scripts/selfcheck_dedup.py 2>&1 | Out-String
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO  [alembic....mpl SQLiteImpl.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_import_dedup, create import staging, dedup group and dedup d
+ecision tables
+[1/9] apply Alembic migration to a fresh SQLite file ... OK (6 tables)
+[2/9] seed a staged batch ... OK (batch=01b51915)
+[3/9] mount the real app with a TestClient ... OK
+[4/9] group listing: 4 groups, level 1 read only, level filter ... OK (4 groups)
+[5/9] AC1 merge then preview: target_id and field_choices ... OK (target_id points at master, contact_name from chosen member)
+[6/9] AC2 defer then preview: rows become DEDUP_PENDING ... OK (2 rows flagged DEDUP_PENDING)
+[7/9] distinct then preview: remembered in the external reference registry ... OK (2 credit codes remembered)
+[8/9] level 1 group and stale version are both rejected ... OK (409 GROUP_READ_ONLY, 409 VERSION_CONFLICT)
+[9/9] AC3 commit then decisions are frozen ... OK (409 BATCH_COMMITTED)
+RESULT: PASS
+
+# exit_code: 0

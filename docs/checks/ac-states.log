@@ -1,25 +1,29 @@
 # AC 状态表（机器可读，与正文一致）
 # 字段: AC | 状态项 | 期望值 | 实测值 | 证据文件
-# 后端用例总数: 10 | 前端用例总数: 9 | 迁移日志 2 份 | 页面截图 2 张
+# 后端用例总数: 16 | 前端用例总数: 9 | 离线自检 9 步 | 迁移日志 2 份 | 页面截图 2 张
 
 AC1 | merge 后组内行 target_id 指向主记录 | 组内全部行 target_id 等于 master_ref | 通过 (test_merge_points_all_rows_to_master) | docs/checks/backend-pytest-sqlite.log ; docs/checks/backend-pytest-pg16.log
 AC1 | field_choices 逐字段取值 | 主记录 contact_name 取第二行值「李肆」, phone 仍为主记录自身值 | 通过 (同一用例断言) | docs/checks/backend-pytest-sqlite.log
 AC2 | defer 组预演后行状态 | row_status=error 且 error_code=DEDUP_PENDING | 通过 (test_defer_marks_rows_dedup_pending) | docs/checks/backend-pytest-sqlite.log
 AC3 | committed 批次改裁决状态码 | HTTP 409, code=BATCH_COMMITTED | 通过 (test_committed_batch_decision_conflict) | docs/checks/backend-pytest-sqlite.log
 AC3 | 先裁决-再预演-再提交-再改裁决 | 提交后改裁决 HTTP 409 | 通过 (test_staged_batch_can_be_decided_then_locked) | docs/checks/backend-pytest-sqlite.log
-AC4 | 差异单元格高亮样式 | 差异字段两成员单元格 data-diff=true 且 class 含 value-cell--diff | 通过 (AC4 comparison table highlight 用例) | docs/checks/frontend-vitest.log
-AC4 | 相同值字段不高亮 | data-diff=false 且 class 不含 value-cell--diff | 通过 (同一测试文件对应用例) | docs/checks/frontend-vitest.log
+AC4 | 差异单元格高亮样式 | 差异字段两成员单元格 data-diff=true 且 class 含 value-cell--diff | 通过 (ComparisonTable.test.tsx 差异高亮用例) | docs/checks/frontend-vitest.log
+AC4 | 相同值字段不高亮 | data-diff=false 且 class 不含 value-cell--diff | 通过 (同文件相同值用例) | docs/checks/frontend-vitest.log
 AC4 | 页面截图可见高亮 | 截图中差异行红色底与红字 | docs/screenshots/duplicates-merge-highlight.png | docs/screenshots/duplicates-merge-highlight.png
 AC4 | 第一级只读展示截图 | 三个操作按钮置灰、无单选取值控件 | docs/screenshots/duplicates-level1-readonly.png | docs/screenshots/duplicates-level1-readonly.png
-规则 | 第一级（信用代码相同）组只读 | 接口返回 read_only=true, 人工裁决返回 409 GROUP_READ_ONLY | 通过 (test_level1_is_read_only) | docs/checks/backend-pytest-sqlite.log
+规则 | 第一级（信用代码相同）组只读 | 接口 read_only=true；人工裁决 409 GROUP_READ_ONLY | 通过 (test_level1_is_read_only) | docs/checks/backend-pytest-sqlite.log
 规则 | distinct 结论写入外部引用表 | external_ref_registry 新增两条 distinct 记录 | 通过 (test_distinct_registry_suppresses_later_prompts) | docs/checks/backend-pytest-sqlite.log
 规则 | 后续导入不再重复提示 | detect-groups: groups_created=0, rows_skipped_known_distinct=2 | 通过 (同一用例断言) | docs/checks/backend-pytest-sqlite.log
 规则 | 自动检测出第一级组 | level=1 且 read_only=true | 通过 (test_detect_groups_creates_level1_for_identical_codes) | docs/checks/backend-pytest-sqlite.log
 规则 | 分组接口按级别与是否已裁决筛选 | level=1 返回 1 组; decided=true 返回 1 组; decided=false 返回 3 组 | 通过 (test_filter_by_level_and_decided) | docs/checks/backend-pytest-sqlite.log
-后端 | SQLite 迁移 | 6 表就绪, RESULT: OK | 通过 | docs/checks/migration-sqlite.log
-后端 | PostgreSQL 16.16 迁移 | DIALECT=postgresql, 6 表就绪, RESULT: OK | 通过 | docs/checks/migration-pg16.log
-后端 | 全量用例 SQLite | 10 passed | 10 passed | docs/checks/backend-pytest-sqlite.log
-后端 | 全量用例 PostgreSQL 16 | 10 passed | 10 passed | docs/checks/backend-pytest-pg16.log
+并发 | 过期 expected_version 被拒 | HTTP 409 VERSION_CONFLICT，已存裁决不变 | 通过 (test_stale_expected_version_is_rejected / test_only_one_of_two_racing_reviewers_wins) | docs/checks/backend-pytest-sqlite.log
+并发 | 版本随写入自增 | 首次 1，更新后 2 | 通过 (test_update_with_current_version_bumps_version) | docs/checks/backend-pytest-sqlite.log
+并发 | 未带 expected_version 保持后写覆盖 | 两次写入均 200，版本 2 | 通过 (test_omitted_version_keeps_last_write_wins) | docs/checks/backend-pytest-sqlite.log
+自检 | 离线端到端 9 步 | RESULT: PASS，退出码 0 | 通过 | docs/checks/selfcheck.log
+后端 | SQLite 迁移 | 6 表就绪且决策表含 version 列, RESULT: OK | 通过 | docs/checks/migration-sqlite.log
+后端 | PostgreSQL 16.16 迁移 | DIALECT=postgresql, 6 表就绪且含 version 列, RESULT: OK | 通过 | docs/checks/migration-pg16.log
+后端 | 全量用例 SQLite | 16 passed, 0 failed | tests=16 failures=0 errors=0, exit 0 | docs/checks/backend-pytest-sqlite.log
+后端 | 全量用例 PostgreSQL 16 | 16 passed, 0 failed | tests=16 failures=0 errors=0, exit 0 | docs/checks/backend-pytest-pg16.log
 前端 | 类型检查 | 退出码 0 | 退出码 0 | docs/checks/frontend-typecheck.log
 前端 | 组件测试 | 9 passed | 9 passed | docs/checks/frontend-vitest.log
 前端 | 生产构建 | 构建成功 | 构建成功 | docs/checks/frontend-build.log

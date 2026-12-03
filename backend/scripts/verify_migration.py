@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, inspect
 EXPECTED_DECISION_COLUMNS = [
     "id", "org_id", "site_id", "created_at", "created_by", "updated_at", "deleted_at",
     "batch_id", "group_id", "decision", "master_ref", "field_choices", "decided_by", "decided_at",
+    "version",
 ]
 EXPECTED_TABLES = [
     "alembic_version", "external_ref_registry", "import_batch", "import_dedup_decision",

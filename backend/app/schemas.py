@@ -27,6 +27,8 @@ class DedupGroupView(BaseModel):
     group_reason: str
     decided: bool
     decision: DecisionValue | None = None
+    # 0 when the group has never been adjudicated; otherwise the current lock version.
+    version: int = 0
     master_ref: str | None = None
     field_choices: dict[str, str] = Field(default_factory=dict)
     field_names: list[str] = Field(default_factory=list)
@@ -45,6 +47,9 @@ class DecisionRequest(BaseModel):
     decision: DecisionValue
     master_ref: str | None = None
     field_choices: dict[str, str] = Field(default_factory=dict)
+    # Optimistic locking: 0 means "the group has no decision yet", N means "I saw version N".
+    # Omitted keeps the historical last-write-wins behaviour.
+    expected_version: int | None = Field(default=None, ge=0)
 
 
 class DecisionResponse(BaseModel):
@@ -54,6 +59,7 @@ class DecisionResponse(BaseModel):
     field_choices: dict[str, str] = Field(default_factory=dict)
     decided_by: str
     decided_at: datetime
+    version: int = 1
 
 
 class PreviewResult(BaseModel):

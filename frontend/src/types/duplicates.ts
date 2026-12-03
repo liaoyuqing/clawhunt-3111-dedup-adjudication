@@ -19,6 +19,8 @@ export interface DedupGroup {
   group_reason: string;
   decided: boolean;
   decision: DedupDecision | null;
+  /** Optimistic lock version from the API; 0 means never adjudicated. */
+  version?: number;
   master_ref: string | null;
   field_choices: Record<string, string>;
   field_names: string[];
@@ -37,6 +39,8 @@ export interface DecisionPayload {
   decision: DedupDecision;
   master_ref?: string | null;
   field_choices?: Record<string, string>;
+  /** Version the reviewer saw; the API rejects a stale value with 409 VERSION_CONFLICT. */
+  expected_version?: number;
 }
 
 export const FIELD_LABELS: Record<string, string> = {

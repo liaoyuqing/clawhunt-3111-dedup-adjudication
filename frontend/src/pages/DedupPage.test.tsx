@@ -108,7 +108,10 @@ describe("DedupPage", () => {
     expect(undecidedCard).toBeTruthy();
     fireEvent.click(undecidedCard!);
     fireEvent.click(screen.getByTestId("btn-defer"));
-    expect(onDecide).toHaveBeenCalledWith("grp-merge", { decision: "defer" });
+    expect(onDecide).toHaveBeenCalledWith("grp-merge", {
+      decision: "defer",
+      expected_version: 0,
+    });
   });
 
   it("submits a merge decision with master and field choices", async () => {
