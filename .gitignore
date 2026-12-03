@@ -1,0 +1,16 @@
+# Python
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/migrate_test.db
+backend/imports.db
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# OS
+Thumbs.db
+.DS_Store

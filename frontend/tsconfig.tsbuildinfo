@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/api/client.ts","./src/components/comparisontable.test.tsx","./src/components/comparisontable.tsx","./src/components/grouplist.tsx","./src/components/diff.ts","./src/mock/data.ts","./src/pages/deduppage.test.tsx","./src/pages/deduppage.tsx","./src/test/setup.ts","./src/types/duplicates.ts"],"version":"5.9.3"}

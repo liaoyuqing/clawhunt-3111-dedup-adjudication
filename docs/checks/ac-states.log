@@ -1,0 +1,18 @@
+# AC 状态表（机器可读，与正文一致）
+# 字段: AC | 状态项 | 期望值 | 实测值 | 证据文件
+
+AC1 | merge 后组内行 target_id 指向主记录 | 全部等于 master_ref | 通过 (test_merge_points_all_rows_to_master) | docs/checks/backend-pytest-sqlite.log ; docs/checks/backend-pytest-pg16.log
+AC1 | field_choices 取值生效 | 主记录 contact_name 取 g2_b 的值=李肆 | 通过 (同一用例断言) | docs/checks/backend-pytest-sqlite.log
+AC2 | defer 组预演后行状态 | row_status=error 且 error_code=DEDUP_PENDING | 通过 (test_defer_marks_rows_dedup_pending) | docs/checks/backend-pytest-sqlite.log
+AC3 | committed 批次改裁决状态码 | HTTP 409, code=BATCH_COMMITTED | 通过 (test_committed_batch_decision_conflict) | docs/checks/backend-pytest-sqlite.log
+AC3 | 先裁决->预演->提交->再改裁决 | 提交后改裁决 HTTP 409 | 通过 (test_staged_batch_can_be_decided_then_locked) | docs/checks/backend-pytest-sqlite.log
+AC4 | 不同值单元格高亮样式 | 差异字段两成员单元格 data-diff=true 且含 value-cell--diff | 通过 (AC4 comparison table highlight 用例) | docs/checks/frontend-vitest.log
+AC4 | 相同值字段不高亮 | data-diff=false | 通过 (同一测试文件) | docs/checks/frontend-vitest.log
+AC4 | 页面截图 | 截图存在且可见差异单元格红色高亮 | docs/screenshots/duplicates-merge-highlight.png 185 KB | docs/screenshots/duplicates-merge-highlight.png
+后端 | SQLite 迁移可升降级 | 6 表就绪, RESULT: OK | 通过 | docs/checks/migration-sqlite.log
+后端 | PostgreSQL 16.16 迁移 | 6 表就绪, RESULT: OK, DIALECT=postgresql | 通过 | docs/checks/migration-pg16.log
+后端 | 全量用例 SQLite | 8 passed | 8 passed | docs/checks/backend-pytest-sqlite.log
+后端 | 全量用例 PG16 | 8 passed | 8 passed | docs/checks/backend-pytest-pg16.log
+前端 | 类型检查 | 退出码 0 | 退出码 0 | docs/checks/frontend-typecheck.log
+前端 | 组件测试 | 9 passed | 9 passed | docs/checks/frontend-vitest.log
+前端 | 生产构建 | 构建成功 | 构建成功 | docs/checks/frontend-build.log
