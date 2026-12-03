@@ -313,3 +313,83 @@ def commit_batch(db: Session, batch_id: str) -> dict:
     batch.committed_at = datetime.utcnow()
     db.commit()
     return {"batch_id": batch.id, "batch_status": batch.status}
+
+def known_distinct_codes(db: Session, org_id: str) -> set[str]:
+    """Credit codes already adjudicated as 'distinct' for this org."""
+
+    rows = db.scalars(
+        select(models.ExternalRefRegistry.credit_code).where(
+            models.ExternalRefRegistry.org_id == org_id,
+            models.ExternalRefRegistry.decision == "distinct",
+            models.ExternalRefRegistry.deleted_at.is_(None),
+        )
+    ).all()
+    return {c for c in rows if c}
+
+
+def detect_groups(db: Session, batch_id: str) -> dict:
+    """Group staged rows into duplicate candidates, honouring prior 'distinct' conclusions.
+
+    Rows whose credit code was already recorded in the external reference registry
+    are skipped, so a later import does not prompt for the same pair again.
+    """
+
+    batch = _get_batch(db, batch_id)
+    known = known_distinct_codes(db, batch.org_id)
+    rows = db.scalars(
+        select(models.ImportStagingRow)
+        .where(
+            models.ImportStagingRow.batch_id == batch_id,
+            models.ImportStagingRow.deleted_at.is_(None),
+        )
+        .order_by(models.ImportStagingRow.row_no)
+    ).all()
+
+    skipped: list[str] = []
+    buckets: dict[str, list[models.ImportStagingRow]] = {}
+    for row in rows:
+        code = (row.credit_code or "").strip()
+        if code and code in known:
+            skipped.append(row.id)
+            continue
+        key = (row.company_name or "").strip()
+        if not key:
+            continue
+        buckets.setdefault(key, []).append(row)
+
+    created = 0
+    for key, members in buckets.items():
+        if len(members) < 2:
+            continue
+        codes = {(m.credit_code or "").strip() for m in members}
+        level = 1 if len(codes) == 1 and "" not in codes else 2
+        group_key = f"auto-{key[:16]}-{members[0].row_no}"
+        existing = db.scalars(
+            select(models.ImportDedupGroup).where(
+                models.ImportDedupGroup.batch_id == batch_id,
+                models.ImportDedupGroup.group_key == group_key,
+            )
+        ).first()
+        if existing is not None:
+            continue
+        db.add(
+            models.ImportDedupGroup(
+                org_id=batch.org_id,
+                site_id=batch.site_id,
+                batch_id=batch_id,
+                group_key=group_key,
+                level=level,
+                similarity=1.0 if level == 1 else 0.9,
+                auto_decided=level == 1,
+                group_reason="随批次自动检测",
+            )
+        )
+        for member in members:
+            member.group_key = group_key
+        created += 1
+    db.commit()
+    return {
+        "batch_id": batch.id,
+        "groups_created": created,
+        "rows_skipped_known_distinct": len(skipped),
+    }

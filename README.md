@@ -63,6 +63,7 @@ python -m pytest -v
 - `GET /api/imports/{id}/dedup-groups?level=1|2&decided=true|false`：返回每组的级别、相似度、是否已裁决、成员字段值；第一级（信用代码相同）组带 `read_only=true`。
 - `PUT /api/imports/{id}/dedup-groups/{group_id}/decision`：body `{decision: merge|distinct|defer, master_ref?, field_choices?}`。
 - `POST /api/imports/{id}/preview`：应用待生效裁决（merge 行映射主记录、distinct 记入外部引用表、defer 行置 `DEDUP_PENDING`）。
+- `POST /api/imports/{id}/detect-groups`：为批次检测疑似重复组；已判定为 distinct 的信用代码会被跳过，因此后续导入不再重复提示。
 - `GET /api/imports/{id}/rows`：返回暂存行最终状态（用于断言 target_id / error_code）。
 - `POST /api/imports/{id}/commit`：提交批次；提交后改裁决返回 409。
 
@@ -92,7 +93,7 @@ npm run dev           # 本地预览页面（走 mock 数据）
 
 真实测试日志见 `docs/checks/`：
 
-- `backend-pytest-sqlite.log` / `backend-pytest-pg16.log`：8 passed。
+- `backend-pytest-sqlite.log` / `backend-pytest-pg16.log`：10 passed。
 - `frontend-vitest.log`：9 passed；`frontend-typecheck.log`、`frontend-build.log` 退出码 0。
 - `migration-sqlite.log` / `migration-pg16.log`：迁移后 6 表就绪、`RESULT: OK`。
 - `ac-states.log`：AC 状态机读表。

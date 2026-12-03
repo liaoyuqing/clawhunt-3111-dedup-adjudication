@@ -58,6 +58,14 @@ def post_preview(batch_id: str, db: Session = Depends(get_db)):
         _raise(err)
 
 
+@router.post("/{batch_id}/detect-groups")
+def post_detect_groups(batch_id: str, db: Session = Depends(get_db)):
+    try:
+        return dedup.detect_groups(db, batch_id)
+    except dedup.DedupError as err:
+        _raise(err)
+
+
 @router.get("/{batch_id}/rows", response_model=list[schemas.RowView])
 def get_rows(batch_id: str, db: Session = Depends(get_db)):
     try:
